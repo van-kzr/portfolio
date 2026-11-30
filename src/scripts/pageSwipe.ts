@@ -1,555 +1,128 @@
 import { navigate } from "astro:transitions/client";
+import { getScroller, isAtBottom, isAtTop } from "./dom";
+import { ROUTE_ORDER, href, toRoute } from "./routes";
+import { destroySmoothScroll } from "./smoothScroll";
+import { isNavigationReady } from "./navigationReadiness";
 
-const base =
-	import.meta.env.BASE_URL;
-
-	/* =====================================
-   NORMALIZE PATH
-===================================== */
-
-function normalizePath(
-	path: string,
-): string {
-
-	if (
-		path.length > 1 &&
-		path.endsWith("/")
-	) {
-		return path.slice(0, -1);
-	}
-
-	return path;
-}
-
-
-const routes = {
-	landing: normalizePath(base),
-	projects: normalizePath(`${base}projects`),
-};
+const WHEEL_THRESHOLD = 80; // akumulasi delta untuk pindah halaman
+const WHEEL_IDLE_MS = 200; // jeda yang menandai gesture baru
+const SWIPE_THRESHOLD = 60; // px
+const NAV_LOCK_MS = 250; // cegah double-swipe dari inertia, bukan menunggu animasi
 
 let initialized = false;
-let isNavigating = false;
+let locked = false;
 
-let touchStartY: number | null = null;
+/* ---------- navigasi ---------- */
 
-const EDGE_THRESHOLD = 5;
-const SWIPE_THRESHOLD = 50;
-const NAVIGATION_LOCK = 800;
+async function go(direction: 1 | -1) {
+	if (locked || !isNavigationReady()) return;
 
+	const index = ROUTE_ORDER.indexOf(toRoute(location.pathname));
+	const next = index === -1 ? undefined : ROUTE_ORDER[index + direction];
+	if (!next) return;
 
-// /* =====================================
-//    DEBUG
-// ===================================== */
-
-// function debug(label: string, data?: unknown) {
-// 	console.log(
-// 		`%c[PageSwipe] ${label}`,
-// 		"color:#22d3ee;font-weight:bold;",
-// 		data ?? "",
-// 	);
-// }
-
-
-/* =====================================
-   CURRENT PATH
-===================================== */
-
-function getCurrentPath(): string {
-
-	return normalizePath(
-		window.location.pathname,
-	);
-
-}
-
-
-/* =====================================
-   CONTAINER
-===================================== */
-
-function getContainer() {
-	return document.querySelector<HTMLElement>(
-		".scrollable-content",
-	);
-}
-
-
-/* =====================================
-   SCROLL STATE
-===================================== */
-
-function isTopVisible(
-	container: HTMLElement,
-) {
-	return (
-		container.scrollTop <=
-		EDGE_THRESHOLD
-	);
-}
-
-
-function isBottomVisible(
-	container: HTMLElement,
-) {
-	return (
-		container.scrollTop +
-			container.clientHeight >=
-		container.scrollHeight -
-			EDGE_THRESHOLD
-	);
-}
-
-
-/* =====================================
-   NAVIGATION
-===================================== */
-
-/* =====================================
-   NAVIGATION
-===================================== */
-
-async function handleNavigation(
-	direction: 1 | -1,
-) {
-
-	if (isNavigating) {
-
-		// debug("BLOCKED: navigation locked");
-
-		return;
-	}
-
-
-	const currentPath =
-		getCurrentPath();
-
-
-	isNavigating = true;
-
-
-	// debug("NAVIGATION REQUEST", {
-	// 	currentPath,
-	// 	direction,
-	// });
-
-
+	locked = true;
 	try {
-
-		/*
-		 * DOWN
-		 *
-		 * /portfolio/
-		 *      ↓
-		 * /portfolio/projects
-		 */
-
-		if (
-			currentPath === routes.landing &&
-			direction === 1
-		) {
-
-			// debug("DOWN → navigate(projects)", {
-			// 	from: currentPath,
-			// 	to: routes.projects,
-			// });
-
-
-			await navigate(
-				routes.projects,
-			);
-
-
-			return;
-		}
-
-
-		/*
-		 * UP
-		 *
-		 * /portfolio/projects
-		 *          ↑
-		 * /portfolio/
-		 *
-		 * Gunakan history.back()
-		 * agar Astro mempertahankan
-		 * arah reverse transition.
-		 */
-
-		if (
-			currentPath === routes.projects &&
-			direction === -1
-		) {
-
-			// debug("UP → history.back()", {
-			// 	from: currentPath,
-			// 	to: routes.landing,
-			// });
-
-
-			history.back();
-
-
-			return;
-		}
-
-
-		// debug("NO NAVIGATION", {
-		// 	currentPath,
-		// 	direction,
-		// });
-
+		// Hentikan smooth scroll SEBELUM transisi: jangan ada penulisan
+		// scrollTop tiap frame yang bersaing dengan animasi view transition.
+		destroySmoothScroll();
+		// Arah transisi ditentukan di astro:before-preparation (BaseLayout).
+		await navigate(href(next));
+	} catch (error) {
+		console.error("[pageSwipe] navigasi gagal", error);
 	} finally {
-
-		setTimeout(() => {
-
-			isNavigating = false;
-
-			// debug(
-			// 	"NAVIGATION UNLOCKED",
-			// );
-
-		}, NAVIGATION_LOCK);
-
+		setTimeout(() => (locked = false), NAV_LOCK_MS);
 	}
-
 }
 
+/* ---------- wheel ---------- */
 
-/* =====================================
-   WHEEL
-===================================== */
+let lastWheel = 0;
+let accum = 0;
+let consumed = false;
 
-function handleWheel(
-	event: WheelEvent,
-) {
+function onWheel(e: WheelEvent) {
+	if (e.ctrlKey || e.deltaY === 0) return;
+	const el = getScroller();
+	if (!el) return;
 
-	const container =
-		getContainer();
+	const now = performance.now();
+	if (now - lastWheel > WHEEL_IDLE_MS) {
+		// Gesture baru memulai akumulasi dari nol.
+		accum = 0;
+		consumed = false;
+	}
+	lastWheel = now;
+	if (consumed) return; // sisa inertia setelah pindah halaman
 
+	let delta = e.deltaY;
+	if (e.deltaMode === 1) delta *= 16;
+	else if (e.deltaMode === 2) delta *= el.clientHeight;
 
-	if (!container) {
-
-		// debug(
-		// 	"WHEEL: container not found",
-		// );
-
+	const dir = delta > 0 ? 1 : -1;
+	// Periksa setiap event: satu gesture trackpad bisa baru mencapai ujung
+	// setelah beberapa event. Sertakan delta agar smooth scroll yang sedang
+	// menuju ujung juga bisa memulai akumulasi sebelum scrollTop sempat berubah.
+	const canLeave =
+		dir === 1
+			? isAtBottom(el) || el.scrollTop + el.clientHeight + delta >= el.scrollHeight - 1
+			: isAtTop(el) || el.scrollTop + delta <= 1;
+	if (!canLeave) {
+		accum = 0;
 		return;
 	}
 
+	if (Math.sign(accum) !== dir) accum = 0;
+	accum += delta;
 
-	const deltaY =
-		event.deltaY;
-
-
-	/*
-	 * Ignore extremely small
-	 * trackpad noise.
-	 */
-
-	if (Math.abs(deltaY) < 1) {
-		return;
+	if (Math.abs(accum) >= WHEEL_THRESHOLD) {
+		accum = 0;
+		consumed = true;
+		void go(dir);
 	}
-
-
-	const scrollingDown =
-		deltaY > 0;
-
-	const scrollingUp =
-		deltaY < 0;
-
-
-	const atTop =
-		isTopVisible(container);
-
-	const atBottom =
-		isBottomVisible(container);
-
-
-	// debug("WHEEL", {
-	// 	deltaY,
-	// 	direction:
-	// 		scrollingDown
-	// 			? "DOWN"
-	// 			: "UP",
-	// 	atTop,
-	// 	atBottom,
-	// 	path:
-	// 		getCurrentPath(),
-	// });
-
-
-	/*
-	 * DOWN
-	 *
-	 * Hanya pindah halaman jika
-	 * benar-benar sudah berada
-	 * di bagian bawah.
-	 */
-
-	if (
-		scrollingDown &&
-		atBottom
-	) {
-
-		event.preventDefault();
-
-		// debug(
-		// 	"EDGE → DOWN NAVIGATION",
-		// );
-
-		handleNavigation(1);
-
-		return;
-	}
-
-
-	/*
-	 * UP
-	 *
-	 * Hanya pindah halaman jika
-	 * benar-benar berada di bagian atas.
-	 */
-
-	if (
-		scrollingUp &&
-		atTop
-	) {
-
-		event.preventDefault();
-
-		// debug(
-		// 	"EDGE → UP NAVIGATION",
-		// );
-
-		handleNavigation(-1);
-
-		return;
-	}
-
-
-	/*
-	 * Normal scrolling.
-	 */
-
 }
 
+/* ---------- touch ---------- */
 
-/* =====================================
-   TOUCH START
-===================================== */
+let startY: number | null = null;
+let lastY = 0;
+let atTopTouch = false;
+let atBottomTouch = false;
 
-function handleTouchStart(
-	event: TouchEvent,
-) {
-
-	if (isNavigating) {
+function onTouchStart(e: TouchEvent) {
+	const el = getScroller();
+	if (!el || e.touches.length !== 1) {
+		startY = null;
 		return;
 	}
-
-
-	const touch =
-		event.touches[0];
-
-
-	if (!touch) {
-		return;
-	}
-
-
-	touchStartY =
-		touch.clientY;
-
-
-	// debug("TOUCH START", {
-	// 	y: touchStartY,
-	// });
-
+	startY = lastY = e.touches[0].clientY;
+	atTopTouch = isAtTop(el);
+	atBottomTouch = isAtBottom(el);
 }
 
-
-/* =====================================
-   TOUCH END
-===================================== */
-
-function handleTouchEnd(
-	event: TouchEvent,
-) {
-
-	if (
-		isNavigating ||
-		touchStartY === null
-	) {
-
-		touchStartY = null;
-
-		return;
-	}
-
-
-	const touch =
-		event.changedTouches[0];
-
-
-	if (!touch) {
-
-		touchStartY = null;
-
-		return;
-	}
-
-
-	const diffY =
-		touchStartY -
-		touch.clientY;
-
-
-	touchStartY = null;
-
-
-	// debug("TOUCH END", {
-	// 	diffY,
-	// });
-
-
-
-	/*
-	 * Swipe terlalu kecil.
-	 */
-
-	if (
-		Math.abs(diffY) <
-		SWIPE_THRESHOLD
-	) {
-
-		return;
-	}
-
-
-	const container =
-		getContainer();
-
-
-	if (!container) {
-		return;
-	}
-
-
-	const direction =
-		diffY > 0
-			? 1
-			: -1;
-
-
-	/*
-	 * Swipe ke bawah
-	 * + berada di bottom.
-	 */
-
-	if (
-		direction === 1 &&
-		isBottomVisible(container)
-	) {
-
-		// debug(
-		// 	"TOUCH → DOWN NAVIGATION",
-		// );
-
-		event.preventDefault();
-
-		handleNavigation(1);
-
-		return;
-	}
-
-
-	/*
-	 * Swipe ke atas
-	 * + berada di top.
-	 */
-
-	if (
-		direction === -1 &&
-		isTopVisible(container)
-	) {
-
-		// debug(
-		// 	"TOUCH → UP NAVIGATION",
-		// );
-
-		event.preventDefault();
-
-		handleNavigation(-1);
-
-		return;
-	}
-
+function onTouchMove(e: TouchEvent) {
+	if (startY !== null && e.touches[0]) lastY = e.touches[0].clientY;
 }
 
+function onTouchEnd() {
+	if (startY === null) return;
+	const diff = startY - lastY; // > 0: jari bergerak ke atas = scroll ke bawah
+	startY = null;
 
-/* =====================================
-   INITIALIZE
-===================================== */
+	if (Math.abs(diff) < SWIPE_THRESHOLD) return;
+	if (diff > 0 && atBottomTouch) void go(1);
+	else if (diff < 0 && atTopTouch) void go(-1);
+}
+
+/* ---------- init ---------- */
 
 export function initPageSwipe() {
-
-	if (initialized) {
-
-		// debug(
-		// 	"ALREADY INITIALIZED",
-		// );
-
-		return;
-	}
-
-
+	if (initialized) return;
 	initialized = true;
 
-
-	// debug("INITIALIZE", {
-	// 	base,
-	// 	routes,
-	// 	path:
-	// 		getCurrentPath(),
-	// });
-
-
-	/*
-	 * Touchpad / mouse
-	 */
-
-	document.addEventListener(
-		"wheel",
-		handleWheel,
-		{
-			passive: false,
-		},
-	);
-
-
-	/*
-	 * HP / touchscreen
-	 */
-
-	document.addEventListener(
-		"touchstart",
-		handleTouchStart,
-		{
-			passive: false,
-		},
-	);
-
-
-	document.addEventListener(
-		"touchend",
-		handleTouchEnd,
-		{
-			passive: false,
-		},
-	);
-
-
-	// debug(
-	// 	"INITIALIZED",
-	// );
-
+	document.addEventListener("wheel", onWheel, { passive: true });
+	document.addEventListener("touchstart", onTouchStart, { passive: true });
+	document.addEventListener("touchmove", onTouchMove, { passive: true });
+	document.addEventListener("touchend", onTouchEnd, { passive: true });
+	document.addEventListener("touchcancel", onTouchEnd, { passive: true });
 }

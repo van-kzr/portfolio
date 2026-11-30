@@ -1,84 +1,27 @@
 ---
-import A1 from "../assets/a1.png";
-import A2 from "../assets/a2.png";
-import ProjectItem from "../components/ProjectItem.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
-
-const projects = [
-	{
-		name: "Course-Schedule-App",
-		category: "Web",
-		image: A1,
-		description:
-			"Lorem ipsum dolor sit amet, consectetur adipiscing elit. Morbi at feugiat augue. In quis porttitor dolor, ut fringilla metus. Nulla pretium interdum mattis. Fusce a eleifend felis, quis finibus enim. Nunc eu vehicula ex. Phasellus vel sem a odio posuere condimentum.",
-		tech: ["Next.js", "Axum"],
-	},
-	{
-		name: "Course-Schedule-App",
-		category: "Web",
-		image: A2,
-		description:
-			"Lorem ipsum dolor sit amet, consectetur adipiscing elit. Morbi at feugiat augue. In quis porttitor dolor, ut fringilla metus. Nulla pretium interdum mattis. Fusce a eleifend felis, quis finibus enim. Nunc eu vehicula ex. Phasellus vel sem a odio posuere condimentum.",
-		tech: ["Next.js", "Axum"],
-	},
-	{
-		name: "Course-Schedule-App",
-		category: "Web",
-		image: A1,
-		description:
-			"Lorem ipsum dolor sit amet, consectetur adipiscing elit. Morbi at feugiat augue. In quis porttitor dolor, ut fringilla metus. Nulla pretium interdum mattis. Fusce a eleifend felis, quis finibus enim. Nunc eu vehicula ex. Phasellus vel sem a odio posuere condimentum.",
-		tech: ["Next.js", "Axum"],
-	},
-	{
-		name: "Course-Schedule-App",
-		category: "Web",
-		image: A2,
-		description:
-			"Lorem ipsum dolor sit amet, consectetur adipiscing elit. Morbi at feugiat augue. In quis porttitor dolor, ut fringilla metus. Nulla pretium interdum mattis. Fusce a eleifend felis, quis finibus enim. Nunc eu vehicula ex. Phasellus vel sem a odio posuere condimentum.",
-		tech: ["Next.js", "Axum"],
-	},
-];
+import ProjectItem from "../components/ProjectItem.astro";
+import { projects } from "../data/projects";
+import { site } from "../config/site";
 ---
 
-<BaseLayout title="projects">
-<div class="h-full page-scroll">
+<BaseLayout
+	title={`Projects | ${site.name}`}
+	description={`Proyek-proyek yang sedang dikerjakan ${site.name}.`}
+>
+	<div class="flex h-full w-full flex-col items-center pt-20 pb-28">
+		<h1 class="flex h-28 items-center bg-linear-to-r from-cyan-400 to-blue-500 bg-clip-text font-port_lligat_slab text-xl font-bold text-transparent md:text-3xl lg:text-4xl xl:text-5xl">
+			What I’ve Been Working On
+		</h1>
 
-	<div class="w-full flex flex-col ls:gap-24 items-center pt-20! lg:pt-20!">
-
-		<!-- TITLE -->
-		<div class="flex items-center h-28 gap-3">
-			<h1 class="text-xl xl:text-5xl font-port_lligat_slab font-bold text-transparent bg-clip-text bg-linear-to-r from-cyan-400 to-blue-500">
-				What I`ve Been Working On
-			</h1>
-		</div>
-
-
-		<!-- PROJECTS -->
-		<div class="w-full">
-
-			<div class="w-full flex flex-col items-center justify-center text-neutral-300 gap-5 xl:gap-16">
-
-				{
-					projects.map((project, i) => (
-						<ProjectItem
-							project={project}
-							i={i}
-						/>
-					))
-				}
-
-			</div>
-
-		</div>
-
-
-		<!-- EMAIL -->
-		<div class="h-[12dvh] w-full flex items-center xl:pt-0">
-			
-
-		</div>
-
+		<ul class="flex w-full flex-col items-center py-40 gap-5 text-neutral-300 xl:gap-16">
+			{
+				projects.map((project, i) => (
+					<li class="w-full">
+						<ProjectItem project={project} i={i} />
+					</li>
+				))
+			}
+		</ul>
 	</div>
-
-</div>
 </BaseLayout>

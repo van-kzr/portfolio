@@ -56,18 +56,6 @@ export const elementsHome = [
       right: "231px",
       bottom: "-100px",
       opacity: .7,
-      filter: "blur(1px)"
-    },
-    transition: { type: "tween", duration: 0.7, ease: "easeIn" },
-  },
-  {
-    className: "absolute w-[3px] max-w-[3px] min-lg:w-[2px]",
-    style: {
-      height: "84px",
-      right: "216px",
-      bottom: "-25px",
-      opacity: .7,
-      filter: "blur(1px)"
     },
     transition: { type: "tween", duration: 0.7, ease: "easeIn" },
   },
@@ -78,7 +66,6 @@ export const elementsHome = [
       right: "189px",
       bottom: "-37px",
       opacity: .7,
-      filter: "blur(1px)"
     },
     transition: { type: "tween", duration: 0.7, ease: "easeIn" },
   },
@@ -89,7 +76,6 @@ export const elementsHome = [
       right: "322px",
       bottom: "-140px",
       opacity: .7,
-      filter: "blur(1px)"
     },
     transition: { type: "tween", duration: 0.7, ease: "easeIn" },
   },
@@ -100,7 +86,6 @@ export const elementsHome = [
       right: "315px",
       bottom: "-110px",
       opacity: .7,
-      filter: "blur(1px)"
     },
     transition: { type: "tween", duration: 0.7, ease: "easeIn" },
   },
@@ -111,7 +96,6 @@ export const elementsHome = [
       right: "365px",
       bottom: "-140px",
       opacity: .7,
-      filter: "blur(1px)"
     },
     transition: { type: "tween", duration: 0.7, ease: "easeIn" },
   },
@@ -123,7 +107,6 @@ export const elementsHome = [
       right: "123px",
       bottom: "130px",
       opacity: .4,
-      filter: "blur(1px)"
     },
     transition: { type: "tween", duration: 0.7, ease: "easeIn" },
   },
@@ -134,7 +117,6 @@ export const elementsHome = [
       right: "113px",
       bottom: "209px",
       opacity: .4,
-      filter: "blur(1px)"
     },
     transition: { type: "tween", duration: 0.7, ease: "easeIn" },
   },
@@ -145,7 +127,6 @@ export const elementsHome = [
       right: "-1px",
       bottom: "268px",
       opacity: .4,
-      filter: "blur(1px)"
     },
     transition: { type: "tween", duration: 0.7, ease: "easeIn" },
   },
@@ -156,7 +137,6 @@ export const elementsHome = [
       right: "-40px",
       bottom: "250px",
       opacity: .4,
-      filter: "blur(1px)"
     },
     transition: { type: "tween", duration: 0.7, ease: "easeIn" },
   },
@@ -167,7 +147,6 @@ export const elementsHome = [
       right: "10px",
       bottom: "198px",
       opacity: .4,
-      filter: "blur(1px)"
     },
     transition: { type: "tween", duration: 0.7, ease: "easeIn" },
   },
@@ -178,7 +157,6 @@ export const elementsHome = [
       right: "30px",
       bottom: "158px",
       opacity: .4,
-      filter: "blur(1px)"
     },
     transition: { type: "tween", duration: 0.7, ease: "easeIn" },
   },
@@ -190,7 +168,6 @@ export const elementsHome = [
       right: "-80px",
       bottom: "240px",
       opacity: .4,
-      filter: "blur(1px)"
     },
     transition: { type: "tween", duration: 0.7, ease: "easeIn" },
   },

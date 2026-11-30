@@ -13,8 +13,7 @@
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
-    "astro": "7.2.4",
-    "framer-motion": "^13.1.0",
+    "astro": "7.4.10",
     "tailwindcss": "^4.3.3"
   }
 }

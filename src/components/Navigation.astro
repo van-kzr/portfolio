@@ -1,147 +1,51 @@
 ---
-
-const base = import.meta.env.BASE_URL;
-
+import { ROUTES, href } from "../scripts/routes";
 
 const links = [
-	{
-		href: base,
-		id: "landing",
-	},
-	{
-		href: `${base}projects`,
-		id: "projects",
-	},
+    { route: ROUTES.landing, label: "Home" },
+    { route: ROUTES.projects, label: "Projects" },
 ];
 ---
 
-<nav class="navigation w-16 flex flex-col items-start gap-3">
-	{
-		links.map((link) => (
-			<a
-				href={link.href}
-				class="flex h-2 w-full"
-			>
-				<div
-					class="nav-item h-full w-full"
-					data-href={link.href}
-					data-id={link.id}
-				/>
-			</a>
-		))
-	}
-
+<nav aria-label="Main" class="flex w-16 flex-col items-start" transition:persist="main-nav">
+    {
+        links.map((link) => (
+            <a
+                href={href(link.route)}
+                data-route={link.route}
+                aria-label={link.label}
+                class="nav-link group flex h-6 w-full items-center focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-cyan-400"
+            >
+                <span class="relative block h-2 w-full overflow-hidden rounded-xs">
+                    <span
+                        class="absolute inset-0 origin-left scale-x-50 rounded-[inherit] bg-linear-to-r from-cyan-400 to-blue-500
+                               transition-transform duration-600 ease-[cubic-bezier(0.65,0,0.35,1)]
+                               group-aria-[current=page]:scale-x-100
+                               group-aria-[current=page]:duration-1000
+                               group-aria-[current=page]:delay-250
+                               group-aria-[current=page]:ease-[cubic-bezier(0.22,1,0.36,1)]
+                               motion-reduce:transition-none"
+                    />
+                </span>
+            </a>
+        ))
+    }
 </nav>
 
-
 <script>
-	function updateNavigation() {
-		const currentPath = window.location.pathname;
-		const base = import.meta.env.BASE_URL;
+    import { toRoute } from "../scripts/routes";
 
-		document.querySelectorAll(".nav-item").forEach((item) => {
-			const href = item.getAttribute("data-href");
-			const id = item.getAttribute("data-id");
+    function updateNavigation() {
+        const current = toRoute(location.pathname);
 
-			if (!href || !id) return;
+        document.querySelectorAll<HTMLAnchorElement>(".nav-link").forEach((a) => {
+            const route = a.dataset.route ?? "/";
+            const active = route === "/" ? current === "/" : current.startsWith(route);
+            if (active) a.setAttribute("aria-current", "page");
+            else a.removeAttribute("aria-current");
+        });
+    }
 
-			const isActive =
-				id === "landing"
-					? currentPath === base
-					: currentPath.startsWith(href);
-
-			item.classList.toggle("active", isActive);
-		});
-	}
-
-	// Saat halaman pertama dibuka
-	updateNavigation();
-
-	// Saat Astro melakukan client-side navigation
-	document.addEventListener(
-		"astro:page-load",
-		updateNavigation
-	);
+    updateNavigation();
+    document.addEventListener("astro:page-load", updateNavigation);
 </script>
-
-
-<style>
-
-	/* ================================
-	   NAVIGATION
-	================================ */
-
-	.navigation {
-		width: 4rem;
-
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-
-	}
-
-
-	/* ================================
-	   NAV ITEM
-	================================ */
-
-	.nav-item {
-		position: relative;
-
-		width: 100%;
-		height: 0.50rem;
-
-		border-radius: 2px;
-
-		/* background: #ababab; */
-
-		overflow: hidden;
-	}
-
-
-	/* ================================
-	   BAR
-	================================ */
-
-	.nav-item::before {
-		content: "";
-
-		position: absolute;
-
-		inset: 0;
-
-		border-radius: inherit;
-
-		background: linear-gradient(
-			to right,
-			#22d3ee,
-			#3b82f6
-		);
-
-		transform-origin: left center;
-
-		transform: scaleX(0.5);
-
-		transition:
-			transform 1s ease,
-			background-color 0.2s ease;
-	}
-
-
-	/* ================================
-	   ACTIVE
-	================================ */
-
-	.nav-item.active::before {
-		transform: scaleX(1);
-	}
-
-
-	.nav-item span {
-		display: block;
-
-		width: 100%;
-		height: 100%;
-	}
-
-</style>

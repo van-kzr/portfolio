@@ -1,52 +1,30 @@
 ---
 import { ClientRouter } from "astro:transitions";
-
-const base =
-	import.meta.env.BASE_URL;
-
 import Navigation from "../components/Navigation.astro";
 import Footer from "../components/Footer.astro";
-import Background from "../components/background.astro";
+import Background from "../components/Background.astro";
+import { site } from "../config/site";
+import { base, href } from "../scripts/routes";
 import "../styles/global.css";
 
 interface Props {
 	title: string;
+	description?: string;
 }
 
-const { title } = Astro.props;
+const { title, description = site.description } = Astro.props;
+
+const ease = "cubic-bezier(0.65, 0, 0.35, 1)";
+const step = (name: string) => ({
+	name,
+	duration: "0.6s",
+	easing: ease,
+	fillMode: "both" as const,
+});
 
 const pageTransition = {
-	forwards: {
-		old: {
-			name: "slide-out-up",
-			duration: "0.6s",
-			easing: "cubic-bezier(0.65, 0, 0.35, 1)",
-			fillMode: "both",
-		},
-
-		new: {
-			name: "slide-in-up",
-			duration: "0.6s",
-			easing: "cubic-bezier(0.65, 0, 0.35, 1)",
-			fillMode: "both",
-		},
-	},
-
-	backwards: {
-		old: {
-			name: "slide-out-down",
-			duration: "0.6s",
-			easing: "cubic-bezier(0.65, 0, 0.35, 1)",
-			fillMode: "both",
-		},
-
-		new: {
-			name: "slide-in-down",
-			duration: "0.6s",
-			easing: "cubic-bezier(0.65, 0, 0.35, 1)",
-			fillMode: "both",
-		},
-	},
+	forwards: { old: step("slide-out-up"), new: step("slide-in-up") },
+	backwards: { old: step("slide-out-down"), new: step("slide-in-down") },
 };
 ---
 
@@ -54,270 +32,91 @@ const pageTransition = {
 <html lang="en">
 	<head>
 		<meta charset="utf-8" />
-
-		<link
-			rel="icon"
-			type="image/svg+xml"
-			href="/favicon.svg"
-		/>
-
-		<link
-			rel="icon"
-			href="/favicon.ico"
-		/>
-
-		<meta
-			name="viewport"
-			content="width=device-width"
-		/>
-
-		<meta
-			name="generator"
-			content={Astro.generator}
-		/>
-
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="generator" content={Astro.generator} />
+		<meta name="description" content={description} />
+		<meta property="og:title" content={title} />
+		<meta property="og:description" content={description} />
+		<link rel="icon" type="image/svg+xml" href={`${base}/favicon.svg`} />
+		<link rel="icon" href={`${base}/favicon.ico`} />
 		<title>{title}</title>
-
-    <ClientRouter />
+		<ClientRouter />
 	</head>
 
-	<body class="w-screen h-screen overflow-hidden bg-linear-to-b from-[#0B0B0B] to-[#171717]">
-
+	<body class="h-dvh w-full overflow-hidden bg-linear-to-b from-[#0B0B0B] to-[#171717]">
 		<div class="relative h-dvh w-full overflow-hidden">
+			<!-- Sebelum wrapper z-10, jadi tergambar di bawah konten -->
+			<Background />
 
-			<!-- ================================
-			     MAIN WRAPPER
-			================================ -->
-
-			<div class="relative z-10 w-full h-full px-5! sm:px-10!">				
-
-				<!-- ============================
-				     DESKTOP NAVIGATION
-				============================= -->
-
-				<div class="absolute top-0 left-0 h-dvh hidden items-center z-20 lg:px-20! lg:flex">
+			<div class="relative z-10 h-full w-full px-5 sm:px-10">
+				<!-- Desktop navigation -->
+				<div class="absolute top-0 left-0 z-20 hidden h-dvh items-center lg:flex lg:px-20">
 					<Navigation />
 				</div>
 
-				<!-- ============================
-				     CONTENT
-				============================= -->
-
-				<div class="h-full w-full lg:pl-10! xl:pl-10! flex flex-col">
-
-					<!-- HEADER -->
-
-					<header class="w-fit absolute top-0 pt-5! lg:pt-10! flex items-center">
-
-						<a href="/" aria-label="Home" class=" font-port_lligat_slab text-4xl 2xl:text-7xl font-bold text-transparent bg-clip-text bg-linear-to-r from-cyan-400 	to-blue-500 " >
-							AY
+				<div class="flex h-full w-full flex-col lg:pl-10">
+					<header
+						class="absolute top-0 flex w-fit items-center pt-5 lg:pt-10"
+						transition:name="header"
+						transition:animate="none"
+					>
+						<a
+							href={href("/")}
+							aria-label={`${site.initials} – Home`}
+							class="bg-linear-to-r from-cyan-400 to-blue-500 bg-clip-text font-port_lligat_slab text-4xl font-bold text-transparent 2xl:text-4xl"
+						>
+							{site.initials}
 						</a>
-
 					</header>
 
-
-					<!-- ========================
-					     SCROLL CONTAINER
-					========================= -->
-
 					<main
-						class="relative h-full px-5! sm:px-20! xl:pl-40! lg:pl-40! flex w-full flex-1 flex-col"
+						class="relative flex h-full w-full flex-1 flex-col px-5 sm:px-20"
 						transition:animate={pageTransition}
 					>
+						<!-- overflow-y-auto: scroll native tetap jalan untuk keyboard/reduced motion -->
 						<div
-							class="scrollable-content h-full w-full overflow-hidden overscroll-none"
+							data-scroll-container
+							class="no-scrollbar h-full w-full overflow-y-auto overscroll-none"
 						>
 							<slot />
 						</div>
 					</main>
 
-
-					<!-- DESKTOP EMAIL -->
-					 <div >
-						<Footer />
-					 </div>
-					
-
-					<Background />
-
+					<Footer />
 				</div>
-
 			</div>
-
 		</div>
 
-
-		<!-- ================================
-		     CLIENT SCRIPTS
-		================================ -->
-
 		<script>
+			import { initSmoothScroll, destroySmoothScroll } from "../scripts/smoothScroll";
+			import { ROUTE_ORDER, toRoute, prefetchRoutes } from "../scripts/routes";
 
-			import {
-				initSmoothScroll
-			} from "../scripts/smoothScroll";
-
-			import {
-				initPageSwipe
-			} from "../scripts/pageSwipe";
-
-			import {
-				getTransitionDirection
-			} from "../scripts/pageTransition";
-
-			document.addEventListener(
-				"astro:before-swap",
-				() => {
-
-					const direction =
-						getTransitionDirection();
-
-					document.documentElement.dataset.transitionDirection =
-						direction;
-
+			// Arah transisi dari urutan halaman: berlaku untuk swipe, link nav, dan tombol back.
+			document.addEventListener("astro:before-preparation", (event) => {
+				const from = ROUTE_ORDER.indexOf(toRoute(event.from.pathname));
+				const to = ROUTE_ORDER.indexOf(toRoute(event.to.pathname));
+				if (from !== -1 && to !== -1 && from !== to) {
+					event.direction = to < from ? "back" : "forward";
 				}
-			);
+			});
 
+			document.addEventListener("astro:before-swap", destroySmoothScroll);
 
-			function initializePage() {
-
-				initSmoothScroll({
-					speed: 0.4,
-					touchSpeed: 0.6,
-					lerpFactor: 0.04,
-					damping: 0.4
-				});
-
-				initPageSwipe();
-
-			}
-
-
-			/*
-			 * Initial page load
-			 */
-
-			initializePage();
-
-
-			/*
-			 * Astro Client Router
-			 *
-			 * Jika nanti menggunakan
-			 * <ClientRouter />, Astro akan
-			 * memanggil event ini setelah
-			 * perpindahan halaman.
-			 */
-
-			document.addEventListener(
-				"astro:page-load",
-				initializePage
-			);
-
+			// Terpicu juga saat load pertama, jadi tidak perlu dipanggil manual.
+			document.addEventListener("astro:page-load", () => {
+				initSmoothScroll({ lerpFactor: 0.1 });
+				// Prefetch halaman lain di idle: navigasi transisi tidak menunggu fetch.
+				prefetchRoutes(ROUTE_ORDER.filter((r) => toRoute(location.pathname) !== r));
+			});
 		</script>
 
-
-		<!-- ================================
-		     LAYOUT STYLE
-		================================ -->
-
-		<style>
-
-
-			/* ============================
-			   SCROLL
-			============================= */
-
-			.scrollable-content {
-
-				-webkit-overflow-scrolling: touch;
-
-			}
-
-
-			/* ============================
-			   TABLET
-			============================= */
-
-			@media (min-width: 620px) {
-
-				.site-wrapper {
-
-					padding-left: 2.5rem;
-					padding-right: 2.5rem;
-
-				}
-
-			}
-
-
-			/* ============================
-			   LARGE
-			============================= */
-
-			@media (min-width: 820px) {
-
-				.site-wrapper {
-
-					padding-left: 4rem;
-					padding-right: 4rem;
-
-				}
-
-			}
-
-
-			/* ============================
-			   DESKTOP NAVIGATION
-			============================= */
-
-			@media (min-width: 1024px) {
-
-				.desktop-navigation {
-
-					display: flex;
-
-				}
-			}
-
-
-			/* ============================
-			   XL
-			============================= */
-
-			@media (min-width: 1280px) {
-
-				.site-header {
-
-					height: 15dvh;
-
-				}
-
-			}
-
-
-			/* ============================
-			   2XL
-			============================= */
-
-			@media (min-width: 1536px) {
-
-				.site-wrapper {
-
-					padding-left: 6rem;
-					padding-right: 6rem;
-
-				}
-
-				.desktop-navigation {
-
-					padding-left: 6rem;
-
-				}
-
-			}
-
-		</style>
-
+		<script>
+			// Listener di document, cukup sekali — dipisah agar jelas
+			// tidak terkait siklus initSmoothScroll per halaman.
+			import { initNavigationReadiness } from "../scripts/navigationReadiness";
+			import { initPageSwipe } from "../scripts/pageSwipe";
+			initNavigationReadiness();
+			initPageSwipe();
+		</script>
 	</body>
 </html>

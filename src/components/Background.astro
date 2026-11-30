@@ -1,0 +1,77 @@
+---
+import { elementsByPath } from "./background-elements";
+import { toRoute } from "../scripts/routes";
+
+const elements = elementsByPath[toRoute(Astro.url.pathname)] ?? [];
+
+/*
+ * Exit + enter animation untuk background saat pindah halaman.
+ * Keyframes-nya ada di styles/global.css (harus global, dipanggil lewat nama).
+ *
+ * forwards  (/ → /projects): lama keluar ke kanan-atas, baru masuk dari kiri-bawah
+ * backwards (/projects → /): kebalikannya
+ *
+ * Gerakan keluar dan masuk searah, jadi terasa seperti satu aliran.
+ */
+const ease = "cubic-bezier(0.65, 0, 0.35, 1)";
+const out = (name: string) => ({ name, duration: "0.6s", easing: ease, fillMode: "both" as const });
+const into = (name: string) => ({
+	name,
+	duration: "0.8s",
+	delay: "0.2s", // masuk sedikit setelah yang lama mulai keluar
+	easing: ease,
+	fillMode: "both" as const,
+});
+
+const backgroundTransition = {
+	forwards: { old: out("background-out-forward"), new: into("background-in-forward") },
+	backwards: { old: out("background-out-backward"), new: into("background-in-backward") },
+};
+---
+
+<div class="background pointer-events-none absolute -inset-15 [--bleed:60px] [--background-scale:1] md:[--background-scale:1.15] xl:[--background-scale:1.5] 3xl:[--background-scale:1.45] [contain:strict]" transition:name="background" transition:animate={backgroundTransition}>
+  <div class="background-content absolute inset-(--bleed) origin-bottom-right scale-(--background-scale) opacity-0 animate-[background-enter_0.8s_ease-in-out_forwards]">
+    <div class="absolute inset-0">
+      {
+			elements.map((elem) => (
+				<div
+					class:list={["absolute [background:linear-gradient(0deg,rgba(19,19,19,0)_0%,#00d8ff_15%,#008cff_85%,rgba(19,19,19,0)_100%)] [transform:rotate(50deg)] [backface-visibility:hidden]", elem.className]}
+					style={{ ...elem.style, "--duration": `${elem.transition.duration}s` }}
+				/>
+			))
+		}
+    </div>
+  </div>
+</div>
+
+<script>
+	/*
+	 * Parallax mouse DINONAKTIFKAN (sumber lag animasi enter/exit).
+	 * Script ini sekarang hanya menjaga agar background halaman baru
+	 * tidak menjalankan animasi intro CSS — view transition yang
+	 * menganimasikannya.
+	 */
+	function onBeforeSwap(event: Event) {
+		// Background di halaman baru tidak perlu animasi masuk CSS:
+		// view transition yang menganimasikannya. Hanya load pertama yang memakai CSS.
+		const newDoc = (event as CustomEvent<{ newDocument: Document }>).detail?.newDocument ?? document;
+		newDoc.querySelector(".background-content")?.classList.add("no-intro");
+	}
+
+	if (!(document as any).__backgroundListenersBound) {
+		(document as any).__backgroundListenersBound = true;
+		document.addEventListener("astro:before-swap", onBeforeSwap);
+	}
+</script>
+
+<style>
+	/* Entrances are coordinated with Astro view transitions and need named keyframes. */
+	.background-content.no-intro { animation: none; opacity: 1; transform: scale(var(--background-scale)); }
+	@keyframes background-enter {
+		from { opacity: 0; transform: translate3d(300px, -250px, 0) scale(var(--background-scale)); }
+		to { opacity: 1; transform: translate3d(0, 0, 0) scale(var(--background-scale)); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.background-content { animation: none; opacity: 1; transform: scale(var(--background-scale)); }
+	}
+</style>
